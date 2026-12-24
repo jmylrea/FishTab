@@ -1,0 +1,7 @@
+<Bindings>
+	<Binding name="FISHTAB_TOGGLE" header="FISHTAB" category="ADDONS">
+		if FishTab and FishTab.ToggleManualWindow then
+			FishTab:ToggleManualWindow()
+		end
+	</Binding>
+</Bindings>

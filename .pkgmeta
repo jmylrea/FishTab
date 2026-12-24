@@ -1,0 +1,13 @@
+package-as: FishTab
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .github
+  - CHANGELOG.md
+  - Media
+  - Releases
+  - package.ps1
+  - README.md
