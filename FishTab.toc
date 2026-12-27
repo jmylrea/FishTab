@@ -3,10 +3,11 @@
 ## IconTexture: Interface\Icons\Trade_Fishing
 ## Notes: Lightweight fishing ledger and zone skill HUD for World of Warcraft Forever
 ## Author: jmylrea
-## Version: 1.0.0
+## Version: 1.0.1
 ## OptionalDeps: EllesmereUI
 ## SavedVariables: FishTabDB
 ## SavedVariablesPerCharacter: FishTabCharDB
+## X-Curse-Project-ID: 1899239
 
 Core.lua
 Theme.lua

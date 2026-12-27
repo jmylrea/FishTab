@@ -1,7 +1,7 @@
 local addonName, NS = ...
 _G[addonName] = NS
 
-NS.Version = "1.0.0"
+NS.Version = "1.0.1"
 NS.Name = addonName
 NS.Callbacks = {}
 
@@ -170,6 +170,9 @@ function NS:EnsureDB()
 	end
 	if type(FishTabCharDB.itemCache) ~= "table" then
 		FishTabCharDB.itemCache = {}
+	end
+	if type(FishTabCharDB.skillUp) ~= "table" then
+		FishTabCharDB.skillUp = { catches = 0, lastBase = 0 }
 	end
 	return FishTabCharDB
 end

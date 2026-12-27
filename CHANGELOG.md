@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.1
+
+- Added a **Fishing Skill-Up Progress** bar tracking successful catches since your last skill-up against expected Classic catches per tier (`Next Skill: X / ~Y catches`), with a trainer-cap warning at `75/150/225` and automatic hiding at `300/300`.
+- Added CurseForge Project ID (`1899239`) to `FishTab.toc` for automated GitHub Actions CurseForge releases.
+
 ## v1.0.0
 
 - Initial release of **FishTab** for World of Warcraft Forever (`Interface: 16001`).

@@ -274,6 +274,76 @@ function NS:GetFishingSkill()
 	}
 end
 
+-- Expected successful catches per skill-up by base Fishing skill (Classic / El's Extreme Anglin' brackets)
+local lastSkillUpAt = 0
+
+function NS:GetExpectedCatchesForSkillUp(baseSkill)
+	baseSkill = tonumber(baseSkill) or 0
+	if baseSkill < 75 then return 1 end
+	if baseSkill < 145 then return 2 end
+	if baseSkill < 190 then return 3 end
+	if baseSkill < 225 then return 4 end
+	if baseSkill < 265 then return 5 end
+	if baseSkill < 300 then return 6 end
+	if baseSkill < 325 then return 7 end
+	if baseSkill < 350 then return 8 end
+	return 9
+end
+
+function NS:SyncSkillUpProgress()
+	local db = NS:EnsureDB()
+	local su = db.skillUp
+	local skill = NS:GetFishingSkill()
+	if not skill.learned or skill.base <= 0 then return su end
+
+	if (su.lastBase or 0) <= 0 then
+		su.lastBase = skill.base
+	elseif skill.base > su.lastBase then
+		-- Base Fishing skill increased: reset catches counter for the next point
+		su.lastBase = skill.base
+		su.catches = 0
+		lastSkillUpAt = GetTime()
+	elseif skill.base < su.lastBase then
+		-- Character unlearned/retrained Fishing
+		su.lastBase = skill.base
+		su.catches = 0
+	end
+	return su
+end
+
+function NS:RecordSkillUpCatch()
+	local db = NS:EnsureDB()
+	local su = NS:SyncSkillUpProgress()
+	local skill = NS:GetFishingSkill()
+	if not skill.learned or skill.base <= 0 then return end
+	if skill.maxRank > 0 and skill.base >= skill.maxRank then return end
+	-- Guard against event-order jitter if SKILL_LINES_CHANGED fired milliseconds before LOOT_READY
+	if (GetTime() - lastSkillUpAt) <= 1.5 then return end
+
+	su.catches = (su.catches or 0) + 1
+	su.lastBase = skill.base
+end
+
+function NS:GetSkillUpProgress()
+	local su = NS:SyncSkillUpProgress()
+	local skill = NS:GetFishingSkill()
+	local base = skill.base or 0
+	local maxRank = skill.maxRank or 0
+	local expected = NS:GetExpectedCatchesForSkillUp(base)
+	local capped = skill.learned and maxRank > 0 and base >= maxRank
+	local maxed = capped and maxRank >= 300
+	return {
+		learned = skill.learned,
+		base = base,
+		maxRank = maxRank,
+		catches = su.catches or 0,
+		expected = expected,
+		chancePct = math.floor((100 / expected) + 0.5),
+		capped = capped,
+		maxed = maxed,
+	}
+end
+
 -- Returns active lure info on equipped fishing rod: hasLure, remainingSeconds
 function NS:GetLureInfo()
 	if not NS:IsFishingRodEquipped() or type(GetWeaponEnchantInfo) ~= "function" then
@@ -1099,7 +1169,14 @@ local function RecordFishingLoot()
 
 	if not sawLoadedItemSlot then return end
 	lootRecordedForWindow = true
-	if #collected == 0 then return end
+
+	-- Every successful fishing reel-in counts toward skill-ups (even junk or quest fish; never getaways)
+	NS:RecordSkillUpCatch()
+
+	if #collected == 0 then
+		NS:Fire("SKILL_UPDATED")
+		return
+	end
 
 	local db = NS:EnsureDB()
 	local key, zone, subZone, mapID, x, y = NS:ResolveCurrentLocationKey(detectedHabitat)
@@ -1300,10 +1377,12 @@ NS:RegisterEvent("BAG_UPDATE_DELAYED", function()
 end)
 
 NS:RegisterEvent("SKILL_LINES_CHANGED", function()
+	NS:SyncSkillUpProgress()
 	NS:Fire("SKILL_UPDATED")
 end)
 
 NS:RegisterEvent("CHAT_MSG_SKILL", function()
+	NS:SyncSkillUpProgress()
 	NS:Fire("SKILL_UPDATED")
 end)
 

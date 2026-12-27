@@ -799,6 +799,36 @@ local function BuildMainFrame()
 	c3Sub:SetPoint("TOP", c3Val, "BOTTOM", 0, -1)
 	f.noMissSub = c3Sub
 
+	-- 3b. Skill-Up Progress Strip (16px; shown while leveling or capped at trainer tier, hidden at 300/300)
+	local skillUpBar = CreateFrame("Frame", nil, f)
+	skillUpBar:SetHeight(16)
+	skillUpBar.bg = NS:ApplySolidBG(skillUpBar, Theme.BG_SUBHEADER)
+	skillUpBar.fill = skillUpBar:CreateTexture(nil, "BACKGROUND", nil, 1)
+	skillUpBar.fill:SetTexture("Interface\\Buttons\\WHITE8x8")
+	skillUpBar.fill:SetPoint("TOPLEFT", skillUpBar, "TOPLEFT", 1, -1)
+	skillUpBar.fill:SetPoint("BOTTOMLEFT", skillUpBar, "BOTTOMLEFT", 1, 1)
+	skillUpBar.fill:SetWidth(1)
+	skillUpBar.border = NS:ApplyBorder(skillUpBar, Theme.BORDER_SUBTLE)
+	skillUpBar.text = NS:CreateText(skillUpBar, 9, Theme.TEXT_MUTED, "CENTER")
+	skillUpBar.text:SetPoint("CENTER", 0, 0)
+	skillUpBar:EnableMouse(true)
+	skillUpBar:SetScript("OnEnter", function(self)
+		if not self.tooltipLines then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		for i = 1, #self.tooltipLines do
+			local ln = self.tooltipLines[i]
+			if i == 1 then
+				GameTooltip:AddLine(ln.text, ln.r or 1, ln.g or 0.82, ln.b or 0)
+			else
+				GameTooltip:AddLine(ln.text, ln.r or 0.85, ln.g or 0.85, ln.b or 0.85, true)
+			end
+		end
+		GameTooltip:Show()
+	end)
+	skillUpBar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	skillUpBar:Hide()
+	f.skillUpBar = skillUpBar
+
 	-- 4. Active Lure / Lure Reminder Strip (18px compact or 28px with clickable lure icons)
 	local lureBar = CreateFrame("Frame", nil, f)
 	lureBar:SetHeight(18)
@@ -1089,6 +1119,7 @@ function NS:RefreshUI()
 		mainFrame.liveBtn:Hide()
 		mainFrame.locBanner:Hide()
 		mainFrame.skillCard:Hide()
+		mainFrame.skillUpBar:Hide()
 		mainFrame.lureBar:Hide()
 		mainFrame.body:Hide()
 		RefreshSettingsPanel()
@@ -1288,12 +1319,56 @@ function NS:RefreshUI()
 
 	local anchorBelowSkill = mainFrame.skillCard
 	local topHeight = 26 + 6 + 42 + 5 + 44 -- title + gap + locBanner + gap + skillCard = 123
+
+	-- 2b. Skill-Up Progress Bar (only counts successful catches; auto-hides at 300/300)
+	local su = NS:GetSkillUpProgress()
+	if su and su.learned and not su.maxed then
+		mainFrame.skillUpBar:ClearAllPoints()
+		mainFrame.skillUpBar:SetPoint("TOPLEFT", anchorBelowSkill, "BOTTOMLEFT", 0, -4)
+		mainFrame.skillUpBar:SetPoint("TOPRIGHT", anchorBelowSkill, "BOTTOMRIGHT", 0, -4)
+		local barInnerW = FRAME_WIDTH - 14
+		if su.capped then
+			mainFrame.skillUpBar.fill:SetWidth(barInnerW)
+			mainFrame.skillUpBar.fill:SetVertexColor(Theme.WARNING[1], Theme.WARNING[2], Theme.WARNING[3], 0.22)
+			mainFrame.skillUpBar.text:SetTextColor(Theme.WARNING[1], Theme.WARNING[2], Theme.WARNING[3], 1)
+			mainFrame.skillUpBar.text:SetText(string.format("Skill Capped (%d/%d) - Visit Trainer", su.base, su.maxRank))
+			mainFrame.skillUpBar.tooltipLines = {
+				{ text = "Fishing Skill Capped", r = 0.98, g = 0.76, b = 0.25 },
+				{ text = string.format("Current base skill: %d / %d.", su.base, su.maxRank) },
+				{ text = "Visit a Fishing Trainer (or complete the Artisan Fishing quest at 225) before catching more fish to gain skill.", r = 0.85, g = 0.85, b = 0.85 },
+			}
+		else
+			local ratio = math.min(1, (su.catches or 0) / math.max(1, su.expected or 1))
+			mainFrame.skillUpBar.fill:SetWidth(math.max(1, math.floor(barInnerW * ratio)))
+			if su.catches >= su.expected then
+				mainFrame.skillUpBar.fill:SetVertexColor(Theme.SUCCESS[1], Theme.SUCCESS[2], Theme.SUCCESS[3], 0.26)
+				mainFrame.skillUpBar.text:SetTextColor(Theme.SUCCESS[1], Theme.SUCCESS[2], Theme.SUCCESS[3], 1)
+			else
+				mainFrame.skillUpBar.fill:SetVertexColor(Theme.ACCENT[1], Theme.ACCENT[2], Theme.ACCENT[3], 0.20)
+				mainFrame.skillUpBar.text:SetTextColor(Theme.TEXT_MUTED[1], Theme.TEXT_MUTED[2], Theme.TEXT_MUTED[3], 1)
+			end
+			mainFrame.skillUpBar.text:SetText(string.format("Next Skill: %d / ~%d catches", su.catches, su.expected))
+			mainFrame.skillUpBar.tooltipLines = {
+				{ text = "Fishing Skill-Up Progress", r = 1, g = 0.82, b = 0 },
+				{ text = string.format("Base Fishing: %d / %d", su.base, su.maxRank) },
+				{ text = string.format("Successful catches since last skill-up: %d", su.catches) },
+				{ text = string.format("Expected at this skill tier: ~%d catches (~%d%% per catch)", su.expected, su.chancePct), r = 0.65, g = 0.90, b = 0.75 },
+				{ text = "Only successful catches count (getaways & canceled casts are excluded).", r = 0.70, g = 0.70, b = 0.70 },
+			}
+		end
+		mainFrame.skillUpBar:Show()
+		anchorBelowSkill = mainFrame.skillUpBar
+		topHeight = topHeight + 4 + 16
+	else
+		mainFrame.skillUpBar:Hide()
+	end
+
 	if hasLure then
 		HideAllLureButtons()
 		mainFrame.lureBar:SetHeight(18)
 		mainFrame.lureBar:ClearAllPoints()
-		mainFrame.lureBar:SetPoint("TOPLEFT", mainFrame.skillCard, "BOTTOMLEFT", 0, -4)
-		mainFrame.lureBar:SetPoint("TOPRIGHT", mainFrame.skillCard, "BOTTOMRIGHT", 0, -4)
+		mainFrame.lureBar:SetPoint("TOPLEFT", anchorBelowSkill, "BOTTOMLEFT", 0, -4)
+		mainFrame.lureBar:SetPoint("TOPRIGHT", anchorBelowSkill, "BOTTOMRIGHT", 0, -4)
 		mainFrame.lureBar.bg:SetVertexColor(Theme.ACCENT_SOFT[1], Theme.ACCENT_SOFT[2], Theme.ACCENT_SOFT[3], Theme.ACCENT_SOFT[4])
 		mainFrame.lureBar.text:ClearAllPoints()
 		mainFrame.lureBar.text:SetPoint("CENTER", mainFrame.lureBar, "CENTER", 0, 0)
@@ -1313,8 +1388,8 @@ function NS:RefreshUI()
 		local shownLures = math.min(MAX_LURE_BUTTONS, #bagLures)
 
 		mainFrame.lureBar:ClearAllPoints()
-		mainFrame.lureBar:SetPoint("TOPLEFT", mainFrame.skillCard, "BOTTOMLEFT", 0, -4)
-		mainFrame.lureBar:SetPoint("TOPRIGHT", mainFrame.skillCard, "BOTTOMRIGHT", 0, -4)
+		mainFrame.lureBar:SetPoint("TOPLEFT", anchorBelowSkill, "BOTTOMLEFT", 0, -4)
+		mainFrame.lureBar:SetPoint("TOPRIGHT", anchorBelowSkill, "BOTTOMRIGHT", 0, -4)
 		mainFrame.lureBar.bg:SetVertexColor(Theme.BG_CARD[1], Theme.BG_CARD[2], Theme.BG_CARD[3], 0.95)
 		mainFrame.lureBar.text:SetTextColor(Theme.WARNING[1], Theme.WARNING[2], Theme.WARNING[3], 1)
 
