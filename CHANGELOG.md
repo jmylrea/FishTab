@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.2
+
+- Fixed a `SetPoint` anchor-family Lua error on `FishTabLureButton1` during repeated UI refreshes when bag lure icons are shown in the lure warning bar.
+
 ## v1.0.1
 
 - Added a **Fishing Skill-Up Progress** bar tracking successful catches since your last skill-up against expected Classic catches per tier (`Next Skill: X / ~Y catches`), with a trainer-cap warning at `75/150/225` and automatic hiding at `300/300`.

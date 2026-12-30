@@ -1395,7 +1395,18 @@ function NS:RefreshUI()
 
 		if shownLures > 0 then
 			mainFrame.lureBar:SetHeight(28)
-			local firstBtn = nil
+			-- Clear text anchor first and anchor strictly to lureBar (never to secureLureButtons) to avoid anchor-family cycles
+			local textRightPad = -(shownLures * 25 + 8)
+			mainFrame.lureBar.text:ClearAllPoints()
+			mainFrame.lureBar.text:SetPoint("LEFT", mainFrame.lureBar, "LEFT", 7, 0)
+			mainFrame.lureBar.text:SetPoint("RIGHT", mainFrame.lureBar, "RIGHT", textRightPad, 0)
+			mainFrame.lureBar.text:SetJustifyH("LEFT")
+			if luremasterOnly then
+				mainFrame.lureBar.text:SetText("No Lure (Luremaster):")
+			else
+				mainFrame.lureBar.text:SetText(string.format("No Lure (+%d needed):", diff))
+			end
+
 			for i = 1, MAX_LURE_BUTTONS do
 				local btn = secureLureButtons[i]
 				local lure = (i <= shownLures) and bagLures[i] or nil
@@ -1435,7 +1446,6 @@ function NS:RefreshUI()
 						btn.bonusText:SetTextColor(Theme.DANGER[1], Theme.DANGER[2], Theme.DANGER[3], 0.9)
 					end
 
-					if i == 1 then firstBtn = btn end
 					btn:Show()
 				elseif btn then
 					btn:SetAttribute("macrotext", "")
@@ -1443,17 +1453,6 @@ function NS:RefreshUI()
 				end
 			end
 
-			mainFrame.lureBar.text:ClearAllPoints()
-			mainFrame.lureBar.text:SetPoint("LEFT", mainFrame.lureBar, "LEFT", 7, 0)
-			if firstBtn then
-				mainFrame.lureBar.text:SetPoint("RIGHT", firstBtn, "LEFT", -5, 0)
-			end
-			mainFrame.lureBar.text:SetJustifyH("LEFT")
-			if luremasterOnly then
-				mainFrame.lureBar.text:SetText("No Lure (Luremaster):")
-			else
-				mainFrame.lureBar.text:SetText(string.format("No Lure (+%d needed):", diff))
-			end
 			mainFrame.lureBar:Show()
 			anchorBelowSkill = mainFrame.lureBar
 			topHeight = topHeight + 4 + 28
